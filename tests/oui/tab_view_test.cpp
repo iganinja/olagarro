@@ -183,3 +183,19 @@ TEST(OuiTextFieldKeysTests, CtrlAInAFieldNobodyElseTookSelectsItsText)
 }
 
 } // namespace
+
+// The last tab closed and a new one selected in its place is a change of what is shown, though at the same index.
+TEST(OuiTabViewTests, ANewTabInThePlaceOfTheLastOneIsAChangeOfSelection)
+{
+    auto tabs{oui::tab_view()};
+    tabs->add_tab("first", oui::label("one"));
+    tabs->select(0);
+    auto changes{0};
+    const auto counted{tabs->on_selection_changed([&changes](std::size_t) { ++ changes; })};
+    tabs->select(0);
+    EXPECT_EQ(changes, 0) << "the same tab again is none";
+    tabs->close_tab(0);
+    tabs->add_tab("second", oui::label("two"));
+    tabs->select(0);
+    EXPECT_EQ(changes, 1);
+}

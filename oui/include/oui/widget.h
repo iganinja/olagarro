@@ -43,7 +43,8 @@ class Widget
     virtual bool handle_event(const Event&);
     // Whether this widget, focused, takes `key`, a KeyEvent or a TextEvent, before the application's shortcuts: keys
     // that are what the widget is for, as a file panel's F5 copies or a terminal's Ctrl+W deletes a word, whatever
-    // the application binds the same key to elsewhere.
+    // the application binds the same key to elsewhere. A widget may claim keys for whatever it holds has the focus,
+    // as a view whose every field answers a key of its own.
     [[nodiscard]] virtual bool claims_key(const Event& key) const;
     // What a pointer resting at `point` is told about the widget there, if anything: the text set_tooltip
     // gave unless a widget says something about each part of itself, as a row of tabs about each tab.

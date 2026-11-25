@@ -998,9 +998,16 @@ void Application::deliver_event(const Event& event)
         return;
     }
     // Keys a focused widget claims as its own go to it first, as a file panel's F5; one it does not use is still no
-    // shortcut's, as a field's Down.
-    const auto claimed{(std::holds_alternative<KeyEvent>(event) || std::holds_alternative<TextEvent>(event)) &&
-                       m_focused != nullptr && m_focused->claims_key(event)};
+    // shortcut's, as a field's Down. What holds it may claim them too, for whatever in it has the focus, as a view
+    // whose fields all answer a key of its own.
+    auto claimed{false};
+    if(std::holds_alternative<KeyEvent>(event) || std::holds_alternative<TextEvent>(event))
+    {
+        for(const auto* widget{m_focused}; widget != nullptr && !claimed; widget = widget->parent())
+        {
+            claimed = widget->claims_key(event);
+        }
+    }
     if(claimed && dispatch_to_focused(event))
     {
         return;

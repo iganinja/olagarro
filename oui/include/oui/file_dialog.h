@@ -49,6 +49,7 @@ struct FileDialogTexts
     std::string name_column{translate("FileDialog", "Name")};
     std::string size_column{translate("FileDialog", "Size")};
     std::string type_column{translate("FileDialog", "Type")};
+    std::string modified_column{translate("FileDialog", "Modified")};
     std::string parent_folder{translate("FileDialog", "[..]")};
     std::string folder_marker{translate("FileDialog", "[D] ")};
     // The name a new file is saved under unless another is typed.

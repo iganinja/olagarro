@@ -12,6 +12,9 @@
 #endif
 
 #include <algorithm>
+#include <array>
+#include <chrono>
+#include <ctime>
 
 #include <filesystem>
 #include <fstream>
@@ -478,6 +481,98 @@ TEST(OuiFilePickerDialogTests, SortsTheFileListByTheClickedHeader)
     EXPECT_EQ(listed(frames.at(2), names), (std::vector<std::string>{"zfolder", "beta.cpp", "alpha.txt", "gamma.md"}));
     EXPECT_EQ(listed(frames.at(4), names), (std::vector<std::string>{"zfolder", "gamma.md", "alpha.txt", "beta.cpp"}));
     EXPECT_EQ(listed(frames.at(6), names), (std::vector<std::string>{"zfolder", "beta.cpp", "gamma.md", "alpha.txt"}));
+    std::filesystem::remove_all(folder);
+}
+
+// The Modified column shows when each entry last changed, as "2026-11-25 14:30", and sorts by it, folders still first.
+TEST(OuiFilePickerDialogTests, ShowsAndSortsByWhenEachFileChanged)
+{
+    const auto folder{std::filesystem::temp_directory_path() / "oui_file_picker_modified_test"};
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder / "zfolder");
+    for(const auto* const name : {"old.txt", "new.txt", "middle.txt"})
+    {
+        std::ofstream{folder / name} << name;
+    }
+    const auto now{std::filesystem::file_time_type::clock::now()};
+    std::filesystem::last_write_time(folder / "old.txt", now - std::chrono::hours{24 * 400});
+    std::filesystem::last_write_time(folder / "middle.txt", now - std::chrono::hours{24 * 30});
+    std::filesystem::last_write_time(folder / "new.txt", now - std::chrono::hours{2});
+
+    const auto escape{[](const oui::CellBuffer&) -> oui::Event { return oui::KeyEvent{oui::Key::escape}; }};
+    auto backend{std::make_unique<ScriptedFrameBackend>(std::vector<ScriptedFrameBackend::Step>{
+        [](const oui::CellBuffer& frame) { return click_header(frame, U"Modified"); },
+        [](const oui::CellBuffer& frame) { return click_header(frame, U"Modified", true); },
+        [](const oui::CellBuffer& frame) { return click_header(frame, U"Modified"); },
+        [](const oui::CellBuffer& frame) { return click_header(frame, U"Modified", true); }, escape},
+        oui::Size{140, 40})};
+    const auto& recorder{*backend};
+    oui::Application application{std::move(backend)};
+    application.set_content(oui::window("Background"));
+
+    static_cast<void>(oui::file_dialog(application, open_options(folder)));
+
+    const std::vector<std::u32string> names{U"zfolder", U"old.txt", U"new.txt", U"middle.txt"};
+    const auto& frames{recorder.frames()};
+    ASSERT_GE(frames.size(), 5u);
+    EXPECT_EQ(listed(frames.at(2), names), (std::vector<std::string>{"zfolder", "old.txt", "middle.txt", "new.txt"}));
+    EXPECT_EQ(listed(frames.at(4), names), (std::vector<std::string>{"zfolder", "new.txt", "middle.txt", "old.txt"}));
+    // The row of a file shows its day and minute, in the local time.
+    const auto then{std::chrono::system_clock::to_time_t(std::chrono::system_clock::now() - std::chrono::hours{24 * 400})};
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &then);
+#else
+    localtime_r(&then, &local);
+#endif
+    std::array<char, 16> day{};
+    ASSERT_GT(std::strftime(day.data(), day.size(), "%Y-%m-%d ", &local), 0u);
+    std::u32string shown;
+    for(auto y{0}; y < frames.at(0).height(); ++ y)
+    {
+        const auto row{row_text(frames.at(0), y)};
+        if(row.find(U"old.txt") != std::u32string::npos)
+        {
+            shown = row;
+        }
+    }
+    std::u32string wanted;
+    for(const auto* each{day.data()}; *each != 0; ++ each)
+    {
+        wanted += static_cast<char32_t>(*each);
+    }
+    EXPECT_NE(shown.find(wanted), std::u32string::npos);
+    std::filesystem::remove_all(folder);
+}
+
+// Where the list is too narrow for the date, as in a small terminal, the names keep the room instead.
+TEST(OuiFilePickerDialogTests, ANarrowListLeavesTheDateOutForTheNames)
+{
+    const auto folder{std::filesystem::temp_directory_path() / "oui_file_picker_narrow_test"};
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    std::ofstream{folder / "a_long_file_name.txt"} << "x";
+    const auto escape{[](const oui::CellBuffer&) -> oui::Event { return oui::KeyEvent{oui::Key::escape}; }};
+    auto backend{std::make_unique<ScriptedFrameBackend>(std::vector<ScriptedFrameBackend::Step>{escape},
+                                                        oui::Size{60, 14})};
+    const auto& recorder{*backend};
+    oui::Application application{std::move(backend)};
+    application.set_content(oui::window("Background"));
+
+    static_cast<void>(oui::file_dialog(application, open_options(folder)));
+
+    ASSERT_FALSE(recorder.frames().empty());
+    const auto& frame{recorder.frames().front()};
+    auto name{false};
+    auto date{false};
+    for(auto y{0}; y < frame.height(); ++ y)
+    {
+        const auto row{row_text(frame, y)};
+        name = name || row.find(U"a_long_file_name.txt") != std::u32string::npos;
+        date = date || row.find(U"Modified") != std::u32string::npos;
+    }
+    EXPECT_TRUE(name);
+    EXPECT_FALSE(date);
     std::filesystem::remove_all(folder);
 }
 

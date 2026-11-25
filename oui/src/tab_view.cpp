@@ -78,9 +78,11 @@ void TabView::select(std::size_t index)
     m_stepping.clear();
     if(index < child_count())
     {
-        const auto changed{index != m_selected};
-        m_selected = index;
         const auto* const content{&child_at(index)};
+        // A page shown in place of another at the same place is a change too, as when the last tab went and a new
+        // one came.
+        const auto changed{index != m_selected || m_recent.empty() || m_recent.front() != content};
+        m_selected = index;
         m_recent.erase(std::remove(m_recent.begin(), m_recent.end(), content), m_recent.end());
         m_recent.insert(m_recent.begin(), content);
         ensure_selected_visible();

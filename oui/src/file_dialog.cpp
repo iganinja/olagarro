@@ -16,7 +16,10 @@
 #include <oui/window.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <chrono>
+#include <ctime>
 #include <functional>
 #include <optional>
 #include <string>
@@ -54,6 +57,31 @@ std::string format_size(std::uintmax_t size)
         return std::to_string(size / (1024 * 1024)) + " MB";
     }
     return std::to_string(size / (1024ull * 1024 * 1024)) + " GB";
+}
+
+// When a file was last changed, as the dialog's column shows it, in local time: "2026-11-25 14:30", the same width in
+// every language.
+std::string format_modified(std::filesystem::file_time_type time)
+{
+    // The file clock's own epoch is not the system's everywhere; the distance from now is.
+    const auto system{std::chrono::time_point_cast<std::chrono::system_clock::duration>(
+        time - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now())};
+    const auto seconds{std::chrono::system_clock::to_time_t(system)};
+    std::tm local{};
+#ifdef _WIN32
+    if(localtime_s(&local, &seconds) != 0)
+    {
+        return {};
+    }
+#else
+    if(localtime_r(&seconds, &local) == nullptr)
+    {
+        return {};
+    }
+#endif
+    std::array<char, 32> text{};
+    return std::strftime(text.data(), text.size(), "%Y-%m-%d %H:%M", &local) > 0 ? std::string{text.data()}
+                                                                                  : std::string{};
 }
 
 std::string extension_lower(const std::filesystem::path& path)
@@ -128,6 +156,8 @@ struct FileEntry
     // None for a folder, and for what has no size to give, as a named pipe.
     std::optional<std::uintmax_t> size;
     std::string type;
+    // When it was last changed; none for "..", and when the system does not say.
+    std::optional<std::filesystem::file_time_type> modified;
     bool is_directory{false};
     std::filesystem::path full_path;
 };
@@ -151,14 +181,14 @@ class FileListWidget final : public Table
             });
         // Typing finds an entry by its name, without the marks the rows show.
         set_type_ahead([this](std::size_t row) { return entry_at(row).name; });
-        // The name takes the width the size and type leave.
+        // The name takes the width the size, type and date leave.
         set_stretch_column(0);
         // The headers sort the entries their own way: ".." first, then folders, then files.
         set_headers_clickable(true);
         set_sorted_by_owner(true);
         set_columns_resizable(true);
         on_column_click([this](std::size_t column, SortOrder)
-                        { sort_by(static_cast<SortColumn>(std::min(column, file_column_count - 1))); });
+                        { sort_by(static_cast<SortColumn>(std::min(column, shown_columns() - 1))); });
     }
 
     void set_entries(std::vector<FileEntry>* entries)
@@ -217,14 +247,39 @@ class FileListWidget final : public Table
         return constraints.constrain({constraints.max_width, h});
     }
 
+    // When each entry changed shows where it leaves the name room enough, which a narrow terminal does not.
+    void arrange(const Rect& bounds) override
+    {
+        const auto with_date{bounds.width >= list_width_with_date};
+        if(with_date != m_with_date)
+        {
+            m_with_date = with_date;
+            if(m_entries != nullptr)
+            {
+                const auto row{selected_row()};
+                rebuild_rows();
+                if(row)
+                {
+                    Table::select_row(*row);
+                }
+            }
+        }
+        Table::arrange(bounds);
+    }
+
   private:
-    static constexpr std::size_t file_column_count{3};
+    static constexpr std::size_t file_column_count{4};
+    // The size, type and date, the gaps between the columns, and as much for the name as fits "a_file_name.txt".
+    static constexpr double list_width_with_date{9 + 9 + 17 + 3 + 16};
+
+    [[nodiscard]] std::size_t shown_columns() const { return m_with_date ? file_column_count : file_column_count - 1; }
 
     enum class SortColumn : std::size_t
     {
         name,
         size,
-        type
+        type,
+        modified
     };
 
     [[nodiscard]] const FileEntry& entry_at(std::size_t row) const { return m_entries->at(m_order.at(row)); }
@@ -276,6 +331,10 @@ class FileListWidget final : public Table
                                  const auto second_type{lowercase(second.type)};
                                  order = first_type == second_type ? 0 : first_type < second_type ? -1 : 1;
                              }
+                             else if(m_sort_column == SortColumn::modified && first.modified != second.modified)
+                             {
+                                 order = first.modified < second.modified ? -1 : 1;
+                             }
                              else if(m_sort_column == SortColumn::name)
                              {
                                  order = compare_names(first, second);
@@ -294,10 +353,13 @@ class FileListWidget final : public Table
         set_column_width(0, 35);
         set_column_width(1, 9);
         set_column_width(2, 9);
-        set_headers({m_texts.name_column, m_texts.size_column, m_texts.type_column});
+        // Without the date its column is left a cell wide and blank, which the table needs to keep four.
+        set_column_width(3, m_with_date ? 17 : 0);
+        set_headers({m_texts.name_column, m_texts.size_column, m_texts.type_column,
+                     m_with_date ? m_texts.modified_column : std::string{}});
         set_horizontal_scroll_enabled(false);
         clear();
-        for(std::size_t column{}; column < file_column_count; ++ column)
+        for(std::size_t column{}; column < shown_columns(); ++ column)
         {
             const auto sorted{static_cast<SortColumn>(column) == m_sort_column};
             set_column_sort(column, !sorted             ? SortOrder::none
@@ -310,9 +372,11 @@ class FileListWidget final : public Table
             const auto marker_columns{text_width(m_texts.folder_marker)};
             const std::string size_text{entry.size ? format_size(*entry.size) : "       "};
             const std::string type_text{entry.is_directory ? "       " : entry.type};
-            add_line({entry.name == ".." ? std::string_view{} : std::string_view{entry.name}, size_text, type_text});
+            const std::string_view name_text{entry.name == ".." ? std::string_view{} : std::string_view{entry.name}};
+            const auto modified_text{entry.modified && m_with_date ? format_modified(*entry.modified) : std::string{}};
+            add_line({name_text, size_text, type_text, modified_text});
             // The name says what the entry is by its mark: a folder's, or as wide a blank, so the names line up.
-            auto& name{dynamic_cast<Label&>(child_at(child_count() - 3))};
+            auto& name{dynamic_cast<Label&>(child_at(child_count() - file_column_count))};
             if(entry.name == "..")
             {
                 name.set_marker(m_texts.parent_folder, text_width(m_texts.parent_folder), Icon::parent_folder);
@@ -346,6 +410,7 @@ class FileListWidget final : public Table
     std::vector<std::size_t> m_order;
     SortColumn m_sort_column{SortColumn::name};
     bool m_sort_descending{false};
+    bool m_with_date{true};
     ActivateCallback m_on_activate;
     SelectCallback m_on_select;
     NavigateParentCallback m_on_navigate_parent;
@@ -358,7 +423,7 @@ std::vector<FileEntry> list_folder(const std::filesystem::path& folder, const st
     std::vector<FileEntry> entries;
     if(folder.has_parent_path() && folder.parent_path() != folder)
     {
-        entries.push_back({"..", std::nullopt, "", true, folder.parent_path()});
+        entries.push_back({"..", std::nullopt, "", std::nullopt, true, folder.parent_path()});
     }
     for(const auto& found : directory_entries(folder))
     {
@@ -370,6 +435,11 @@ std::vector<FileEntry> list_folder(const std::filesystem::path& folder, const st
         entry.name = utf8_of(found.path.filename());
         entry.is_directory = found.is_directory;
         entry.full_path = found.path;
+        std::error_code no_time;
+        if(const auto modified{std::filesystem::last_write_time(found.path, no_time)}; !no_time)
+        {
+            entry.modified = modified;
+        }
         if(!found.is_directory)
         {
             std::error_code unknown;

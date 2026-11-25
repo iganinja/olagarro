@@ -151,3 +151,72 @@ TEST(OuiClaimedKeysTests, AFieldKeepsEveryArrowAndPageKeyFromTheProgramsShortcut
     EXPECT_EQ(moved, 1);
     application.set_content(nullptr);
 }
+
+namespace
+{
+
+// A view that answers Alt+A whatever in it has the focus, as a task list adds a task, over a menu with the same key.
+class ViewWithAKey final : public oui::Container
+{
+  public:
+    [[nodiscard]] bool claims_key(const oui::Event& event) const override
+    {
+        const auto* const text{std::get_if<oui::TextEvent>(&event)};
+        return text != nullptr && text->alt && !text->control && (text->codepoint == U'a' || text->codepoint == U'A');
+    }
+    bool handle_event(const oui::Event& event) override
+    {
+        if(claims_key(event))
+        {
+            ++ answered;
+            return true;
+        }
+        return Container::handle_event(event);
+    }
+    [[nodiscard]] oui::Size measure(const oui::Constraints& constraints) const override
+    {
+        return child_count() > 0 ? child_at(0).measure(constraints) : oui::Size{};
+    }
+    void arrange(const oui::Rect& bounds) override
+    {
+        Widget::arrange(bounds);
+        if(child_count() > 0)
+        {
+            child_at(0).arrange(bounds);
+        }
+    }
+
+    int answered{0};
+};
+
+} // namespace
+
+// What holds the focus may claim a key for it: the view's Alt+A is its own while any of its fields has the focus, and
+// the program's elsewhere.
+TEST(OuiClaimedKeysTests, WhatHoldsTheFocusedWidgetMayClaimAKeyForIt)
+{
+    oui::Application application{oui::scripted_backend({}, {80, 25})};
+    auto content{oui::column()};
+    auto view{std::make_unique<ViewWithAKey>()};
+    auto& inside{view->add(oui::line_edit())};
+    auto& held{*view};
+    content->add(std::move(view));
+    auto& outside{content->add(oui::line_edit())};
+    application.set_content(std::move(content));
+    application.render();
+    auto ran{0};
+    application.commands().register_command("menu", "Menu", [&ran] { ++ ran; });
+    application.commands().bind("menu", oui::Shortcut{U'a', false, true});
+    const auto alt_a{[&application] { application.dispatch_event(oui::TextEvent{U'a', false, true}); }};
+
+    application.focus(inside);
+    alt_a();
+    EXPECT_EQ(held.answered, 1);
+    EXPECT_EQ(ran, 0);
+    EXPECT_EQ(inside.text(), "") << "nor does the field take it";
+
+    application.focus(outside);
+    alt_a();
+    EXPECT_EQ(held.answered, 1);
+    EXPECT_EQ(ran, 1);
+}
