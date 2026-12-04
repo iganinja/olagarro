@@ -68,7 +68,7 @@ Window "Find in Files" context=FindInFiles width=60
 | `Label` | what it says | `buddy`, `bold`, `heading`, `wrap`, `background` | |
 | `LineEdit` | | `text`, `placeholder`, `background`, `password` | |
 | `ProgressBar` | | `value`, `text` | |
-| `TextEdit` | | `read_only`, `wrap` | |
+| `TextEdit` | | `read_only`, `wrap`, `find`, `occurrences` | |
 | `MarkdownView` | | `background`, `foreground` | |
 | `CheckButton` | what it says | `checked`, `background` | |
 | `Button` | what it says | `default`, `compact`, `flat`, `hover` | |
@@ -95,7 +95,7 @@ What each builds, and what its properties do, as `Builder::make` in ui.cpp does 
 | `Label "text"` | `Label` | `buddy=id` the widget its letter goes to; `bold`; `heading` bold in the dialog's heading colour; `wrap` the text breaks into lines; `background=colour` |
 | `LineEdit` | `LineEdit` | `text="..."` what it starts with; `placeholder="..."` what it says while empty; `background=colour`; `password` a dot shows for each character typed |
 | `ProgressBar` | `ProgressBar` | `value=0.25` how much is done, from 0 to 1; `text="..."` what it says after the bar |
-| `TextEdit` | `TextEdit` | `read_only`; `wrap` long lines break |
+| `TextEdit` | `TextEdit` | `read_only`; `wrap` long lines break; `find` gives it Ctrl+F; `occurrences` marks where else the selected text is |
 | `MarkdownView` | `MarkdownView` | `background=colour`, `foreground=colour` |
 | `CheckButton "text"` | `CheckButton` | `checked`; `background=colour`; with `""` the box alone, in the middle of its place, as in a column of a table |
 | `Button "text"` | `Button` | `default` Enter presses it; `compact` on one row; `flat` without its shadow; `hover` lit while the pointer is over it, in a window |

@@ -318,7 +318,7 @@ int TextEdit::horizontal_scrollbar_height() const
 }
 int TextEdit::text_rows() const
 {
-    return std::max(1, whole(bounds().height) - horizontal_scrollbar_height());
+    return std::max(1, whole(bounds().height) - horizontal_scrollbar_height() - (m_finding ? 1 : 0));
 }
 // The width in columns of the longest line, plus one for a cursor after its end; cached until the text or
 // its wrapping changes.
@@ -639,6 +639,10 @@ void TextEdit::paint(Painter& painter, const Theme& theme) const
                                {whole(track_left) + horizontal_thumb_left(), horizontal_thumb_width(),
                                 theme.scrollbar_background, theme.scrollbar_foreground},
                                theme);
+    }
+    if(m_finding)
+    {
+        paint_find(painter, theme);
     }
     if(!is_focused())
     {

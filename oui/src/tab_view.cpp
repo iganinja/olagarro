@@ -125,10 +125,27 @@ bool TabView::is_focusable() const
 {
     return true;
 }
+bool TabView::takes_middle_button() const
+{
+    return m_closable;
+}
 bool TabView::handle_event(const Event& event)
 {
     if(const auto* const mouse{std::get_if<MouseEvent>(&event)})
     {
+        // The middle button on a tab closes it, as in browsers and editors.
+        if(mouse->middle)
+        {
+            if(m_closable && m_header_visible && mouse->pressed && whole(mouse->y - bounds().y) == 0)
+            {
+                if(const auto index{tab_at(mouse->x)})
+                {
+                    select(*index);
+                    m_close_requested.fire(*index);
+                }
+            }
+            return true;
+        }
         // A tab pressed by its title can be dragged: off its own title it moves, and letting go says where.
         if(m_pressed_tab && mouse->dragging)
         {

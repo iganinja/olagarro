@@ -321,11 +321,14 @@ class Application
     Pointer m_pointer{Pointer::arrow};
     // Where the pointer was last, to ask again what it should look like there.
     std::optional<Point> m_pointer_position;
-    // The cell, and the place in it, of the last move let through.
+    // The last move let through: where, the place in its cell, and the widget it was over with the area its cells are
+    // counted from. The widget is only compared, as it may be gone.
     struct Motion
     {
         Point cell;
         int offset{};
+        const Widget* target{};
+        Rect area;
     };
     std::optional<Motion> m_last_motion;
     bool m_needs_render{true};

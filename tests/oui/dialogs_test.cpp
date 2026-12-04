@@ -1,10 +1,15 @@
 #include <oui/application.h>
 #include <oui/backend.h>
+#include <oui/button.h>
 #include <oui/dialogs.h>
+#include <oui/layout.h>
+#include <oui/markdown_view.h>
+#include <oui/scripted_backend.h>
 #include <oui/window.h>
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -229,3 +234,44 @@ TEST(OuiDialogTests, PromptTextStartsSelectedSoTypingReplacesIt)
 }
 
 } // namespace
+
+// A dialog a button opens as it is let go hears the wheel at once: nothing is held by then.
+TEST(OuiDialogOpenedByAClickTests, TheWheelScrollsItAtOnce)
+{
+    using namespace olagarro::oui;
+    Application application{scripted_backend()};
+    auto content{column()};
+    auto scrolled{0};
+    button("Open", *content,
+           [&application, &scrolled]
+           {
+               std::string text;
+               for(int line{}; line < 100; ++ line)
+               {
+                   text += "Line\n\n";
+               }
+               auto dialog{window("Notices")};
+               auto& shown{*dialog};
+               dialog->set_height_share(0.9);
+               dialog->set_preferred_size({70, 0});
+               auto& view{dialog->add(markdown_view(text))};
+               // Once it has been shown.
+               auto timer{application.start_timer(std::chrono::milliseconds{20},
+                                                  [&]
+                                                  {
+                                                      MouseEvent wheel{40, 10, false};
+                                                      wheel.wheel_delta = -1;
+                                                      application.dispatch_event(wheel);
+                                                      scrolled = view.scroll_offset();
+                                                      shown.close(DialogResult::cancelled);
+                                                  })};
+               static_cast<void>(application.show_modal(std::move(dialog)));
+           });
+    application.set_content(std::move(content));
+    application.run_frame();
+    application.dispatch_event(MouseEvent{3, 0, true});
+    MouseEvent release{3, 0, false};
+    release.released = true;
+    application.dispatch_event(release);
+    EXPECT_GT(scrolled, 0);
+}

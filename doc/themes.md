@@ -63,7 +63,7 @@ Every field has a default; together the defaults are a Turbo Vision palette clos
 | Syntax | `syntax_keyword`, `syntax_type`, `syntax_function`, `syntax_string`, `syntax_number`, `syntax_comment`, `syntax_preprocessor`, `syntax_operator` | Source text by kind, as a syntax highlighter tells it, on `editor_background` |
 | Formatted text | `heading_foreground`, `code_foreground`, `code_background`, `link_foreground` | Markdown headings, code and links |
 | Input | `input_background`, `input_foreground` | A one-line text field |
-| States and messages | `disabled_foreground`, `hotkey_foreground`, `error_foreground`, `warning_foreground`, `info_foreground` | Disabled entries, the underlined letter of a menu entry, and messages by severity |
+| States and messages | `disabled_foreground`, `hotkey_foreground`, `error_foreground`, `dialog_error_foreground`, `warning_foreground`, `info_foreground` | Disabled entries, the underlined letter of a menu entry, and messages by severity |
 
 The comments beside each field in [theme.h](../oui/include/oui/theme.h) say the same with more detail. A field's
 name is also its name for [descriptions and scripts](#colours-by-name-descriptions-and-scripts).

@@ -29,6 +29,11 @@ struct Rect
     double height{0.0};
 };
 
+[[nodiscard]] inline bool operator==(const Rect& first, const Rect& second)
+{
+    return first.x == second.x && first.y == second.y && first.width == second.width && first.height == second.height;
+}
+
 struct Insets
 {
     double left{0.0};

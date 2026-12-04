@@ -21,6 +21,17 @@ void TextEdit::set_claims_typing(bool claims)
 
 bool TextEdit::claims_key(const Event& event) const
 {
+    if(const auto* const text{std::get_if<TextEvent>(&event)};
+       m_find_enabled && text != nullptr && text->control && !text->alt && text->codepoint == U'f')
+    {
+        return true;
+    }
+    // What finds takes what is typed and the keys that go from match to match.
+    if(const auto* const key{std::get_if<KeyEvent>(&event)};
+       m_finding && key != nullptr && !key->control && !key->alt && key->key == Key::f3)
+    {
+        return true;
+    }
     if(!m_claims_typing)
     {
         return false;
@@ -63,7 +74,7 @@ bool TextEdit::claims_key(const Event& event) const
 bool TextEdit::handle_event(const Event& event)
 {
     ChangeNotifier notifier{*this};
-    return handle_input(event);
+    return handle_find(event) || handle_input(event);
 }
 bool TextEdit::handle_input(const Event& event)
 {

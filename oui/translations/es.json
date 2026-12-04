@@ -93,7 +93,9 @@
       "Enter presses it": "Intro lo pulsa",
       "one row": "una fila",
       "lit while the pointer is over it": "se ilumina con el puntero encima",
-      "without its shadow": "sin su sombra"
+      "without its shadow": "sin su sombra",
+      "Ctrl+F finds in its text": "Ctrl+F busca en su texto",
+      "marks the other places with what is selected": "marca los otros sitios con lo seleccionado"
     },
     "Dialogs": {
       "&Blue:": "&Azul:",
@@ -167,7 +169,8 @@
       "New &Folder": "Nueva &carpeta",
       "New Folder": "Nueva carpeta",
       "Folder &name:": "&Nombre de la carpeta:",
-      "Could not make the folder {0}: {1}": "No se pudo crear la carpeta {0}: {1}"
+      "Could not make the folder {0}: {1}": "No se pudo crear la carpeta {0}: {1}",
+      "Up to the parent folder": "Subir a la carpeta que la contiene"
     },
     "FileError": {
       "it is a folder, not a file": "es una carpeta, no un archivo",
@@ -261,6 +264,11 @@
     "TerminalView": {
       "ended": "terminado",
       "ended with {0}": "terminado con {0}"
+    },
+    "TextEdit": {
+      "Find:": "Buscar:",
+      "Not found": "No está",
+      "{0} of {1}": "{0} de {1}"
     },
     "Window": {
       "Move: ←↑→↓ · Keep: Enter · Put back: Esc": "Mover: ←↑→↓ · Dejar: Intro · Devolver: Esc",

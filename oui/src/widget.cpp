@@ -36,6 +36,18 @@ bool Widget::takes_raw_pointer() const
 {
     return false;
 }
+bool Widget::takes_middle_button() const
+{
+    return false;
+}
+bool Widget::take_clipboard_letter(char32_t, std::string&)
+{
+    return false;
+}
+Rect Widget::pointer_area(double, double) const
+{
+    return bounds();
+}
 void Widget::set_tooltip(std::string text)
 {
     m_tooltip = std::move(text);

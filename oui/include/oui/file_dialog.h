@@ -33,6 +33,8 @@ struct FileDialogTexts
     std::string open_folder_title{translate("FileDialog", "Open Folder")};
     std::string save_title{translate("FileDialog", "Save As")};
     std::string location{translate("FileDialog", "&Location:")};
+    // What the button beside the location is told about: the folder that holds this one.
+    std::string up{translate("FileDialog", "Up to the parent folder")};
     std::string file_name{translate("FileDialog", "File &name:")};
     std::string file_type{translate("FileDialog", "File &type:")};
     std::string open{translate("FileDialog", "&Open")};

@@ -1,4 +1,5 @@
 #include <oui/graphics/icon.h>
+#include <oui/graphics/svg.h>
 
 #include <oui/graphics/canvas.h>
 #include <oui/graphics/font.h>
@@ -52,6 +53,12 @@ WindowIcon text_icon(std::string_view letters, Color background, Color foregroun
         }
     }
     return icon;
+}
+
+WindowIcon svg_icon(std::string_view svg, int size)
+{
+    auto picture{draw_svg(svg, size, size)};
+    return picture ? WindowIcon{size, std::move(picture->pixels)} : WindowIcon{};
 }
 
 } // namespace olagarro::oui

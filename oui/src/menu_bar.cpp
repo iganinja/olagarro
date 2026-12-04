@@ -530,6 +530,27 @@ Widget* MenuBar::hit_test(double x, double y)
     return on_bar(bounds(), x, y) || on_menu || on_sub ? this : nullptr;
 }
 
+Rect MenuBar::pointer_area(double x, double y) const
+{
+    if(m_submenu_open && inside(submenu_bounds(), x, y))
+    {
+        return submenu_bounds();
+    }
+    if(on_bar(bounds(), x, y))
+    {
+        for(std::size_t index{}; index < m_menus.size(); ++ index)
+        {
+            const Rect title{menu_x(index), bounds().y, title_width(m_menus.at(index).title), bar_rows()};
+            if(inside(title, x, y))
+            {
+                return title;
+            }
+        }
+        return bounds();
+    }
+    return m_active != no_menu ? menu_bounds() : bounds();
+}
+
 Widget* MenuBar::keyboard_target()
 {
     return m_active == no_menu ? nullptr : this;

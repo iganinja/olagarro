@@ -12,6 +12,9 @@
 #include <cmath>
 #include <numeric>
 #include <optional>
+#include <tuple>
+
+#include "word_boundary.h"
 
 namespace olagarro::oui
 {
@@ -309,6 +312,9 @@ void wrap_runs(const std::vector<Run>& runs, const int width, const Line& first,
             start = space + 1;
         }
     }
+    const auto first_line{out.size()};
+    // The lines that begin in the middle of a word.
+    std::vector<std::size_t> in_a_word;
     auto line{first};
     auto line_has_words{false};
     for(auto& word : words)
@@ -343,6 +349,7 @@ void wrap_runs(const std::vector<Run>& runs, const int width, const Line& first,
                 }
                 line.push_back(std::move(head));
                 out.push_back(std::move(line));
+                in_a_word.push_back(out.size());
                 line = rest;
                 remaining = std::move(tail);
             }
@@ -356,6 +363,20 @@ void wrap_runs(const std::vector<Run>& runs, const int width, const Line& first,
     if(line_has_words || line.size() > first.size())
     {
         out.push_back(std::move(line));
+    }
+    std::size_t indentation{};
+    for(const auto& run : rest)
+    {
+        indentation += run.text.size();
+    }
+    for(auto index{first_line + 1}; index < out.size(); ++ index)
+    {
+        if(!out[index].empty())
+        {
+            out[index].front().continues_after = static_cast<int>(indentation);
+            out[index].front().continues_word =
+                std::find(in_a_word.begin(), in_a_word.end(), index) != in_a_word.end();
+        }
     }
 }
 
@@ -553,11 +574,23 @@ void layout_table(const std::vector<std::string_view>& rows, const int width, in
            run.text == " │ ";
 }
 
+// A shown line's text, its runs one after another.
+[[nodiscard]] std::string line_text(const MarkdownView::Line& line)
+{
+    std::string text;
+    for(const auto& run : line)
+    {
+        text += run.text;
+    }
+    return text;
+}
+
 } // namespace
 
 void MarkdownView::set_markdown(std::string markdown)
 {
     m_chosen_link.reset();
+    clear_selection();
     // The reading place stays, so a view that follows a text being written keeps still.
     m_markdown = std::move(markdown);
     m_laid_out_width = -1;
@@ -768,7 +801,10 @@ bool MarkdownView::handle_event(const Event& event)
             follow(*link);
             return true;
         }
-        return false;
+    }
+    if(const auto* const mouse{std::get_if<MouseEvent>(&event)})
+    {
+        return select_with(*mouse);
     }
     const auto* const key{std::get_if<KeyEvent>(&event)};
     // With Ctrl or Alt the keys are someone else's, such as the tabs the view is in.
@@ -925,6 +961,181 @@ std::optional<int> MarkdownView::link_at(double x, double y, int offset) const
     return std::nullopt;
 }
 
+MarkdownView::Place MarkdownView::place_at(double x, double y, int cell_offset) const
+{
+    if(m_lines.empty())
+    {
+        return {};
+    }
+    const auto row{m_scroll + whole(y - bounds().y)};
+    if(row < 0)
+    {
+        return {};
+    }
+    if(row >= static_cast<int>(m_lines.size()))
+    {
+        return {static_cast<int>(m_lines.size()) - 1, line_text(m_lines.back()).size()};
+    }
+    // Along the line as link_at goes, by characters: the pointer takes the nearer edge of the one it is on.
+    const auto& metrics{text_metrics()};
+    const auto cell{std::max(1, metrics.cell_width())};
+    const auto at{static_cast<int>(std::lround((whole(x) - bounds().x - 1) * cell)) + cell_offset};
+    const auto& line{m_lines[static_cast<std::size_t>(row)]};
+    const auto on_grid{std::any_of(line.begin(), line.end(), [](const Run& run) { return on_the_grid(run); })};
+    auto start{0};
+    auto prose{false};
+    std::size_t offset{};
+    for(const auto& run : line)
+    {
+        const auto in_cells{on_grid || (!prose && run.text.find_first_not_of(' ') == std::string::npos)};
+        prose = prose || !in_cells;
+        const std::string_view text{run.text};
+        const auto width_of{[&](std::size_t bytes)
+                            {
+                                const auto part{text.substr(0, bytes)};
+                                return in_cells ? text_width(part) * cell : metrics.width(part);
+                            }};
+        for(std::size_t index{}; index < text.size();)
+        {
+            const auto before{index};
+            static_cast<void>(decode_utf8(text, index));
+            const auto left{width_of(before)};
+            const auto right{width_of(index)};
+            if(at < start + (cell > 1 ? (left + right) / 2 : right))
+            {
+                return {row, offset + before};
+            }
+        }
+        start += width_of(text.size());
+        offset += text.size();
+    }
+    return {row, offset};
+}
+
+std::optional<std::pair<MarkdownView::Place, MarkdownView::Place>> MarkdownView::selection() const
+{
+    if(!m_selection)
+    {
+        return std::nullopt;
+    }
+    auto [first, last]{*m_selection};
+    if(std::tie(last.line, last.offset) < std::tie(first.line, first.offset))
+    {
+        std::swap(first, last);
+    }
+    if(first.line == last.line && first.offset == last.offset)
+    {
+        return std::nullopt;
+    }
+    return std::pair{first, last};
+}
+
+bool MarkdownView::select_with(const MouseEvent& mouse)
+{
+    if(mouse.pressed && !mouse.right && !mouse.middle)
+    {
+        const auto place{place_at(mouse.x, mouse.y, mouse.cell_offset)};
+        m_selecting = mouse.clicks == 1;
+        if(mouse.clicks >= 2 && !m_lines.empty())
+        {
+            const auto text{line_text(m_lines[static_cast<std::size_t>(place.line)])};
+            const auto [first, last]{mouse.clicks == 2 ? word_boundary::run_at(text, place.offset)
+                                                       : std::pair{std::size_t{}, text.size()}};
+            m_selection = {{place.line, first}, {place.line, last}};
+        }
+        else
+        {
+            m_selection = {mouse.shift && m_selection ? m_selection->first : place, place};
+        }
+        return true;
+    }
+    if(!m_selecting)
+    {
+        return false;
+    }
+    if(mouse.dragging)
+    {
+        // Past the top or the bottom the text comes along.
+        if(mouse.y < bounds().y)
+        {
+            scroll_to(m_scroll - 1);
+        }
+        else if(mouse.y >= bounds().y + bounds().height)
+        {
+            scroll_to(m_scroll + 1);
+        }
+        m_selection->second = place_at(
+            mouse.x, std::clamp(mouse.y, bounds().y, bounds().y + std::max(0.0, bounds().height - 1)), mouse.cell_offset);
+        return true;
+    }
+    m_selecting = !mouse.released;
+    return mouse.released;
+}
+
+std::string MarkdownView::selected_text() const
+{
+    std::string result;
+    const auto selected{selection()};
+    if(!selected)
+    {
+        return result;
+    }
+    const auto& [first, last]{*selected};
+    for(auto index{first.line}; index <= last.line; ++ index)
+    {
+        const auto& line{m_lines[static_cast<std::size_t>(index)]};
+        const auto text{line_text(line)};
+        auto from{index == first.line ? first.offset : 0};
+        const auto to{index == last.line ? last.offset : text.size()};
+        if(index > first.line)
+        {
+            if(!line.empty() && line.front().continues_after >= 0)
+            {
+                from = static_cast<std::size_t>(line.front().continues_after);
+                result += line.front().continues_word ? "" : " ";
+            }
+            else
+            {
+                result += '\n';
+            }
+        }
+        if(from < to)
+        {
+            result += text.substr(from, to - from);
+        }
+    }
+    return result;
+}
+
+void MarkdownView::select_all()
+{
+    if(!m_lines.empty())
+    {
+        m_selection = {Place{}, Place{static_cast<int>(m_lines.size()) - 1, line_text(m_lines.back()).size()}};
+    }
+}
+
+void MarkdownView::clear_selection()
+{
+    m_selection.reset();
+    m_selecting = false;
+}
+
+bool MarkdownView::take_clipboard_letter(char32_t letter, std::string& copied)
+{
+    if(letter == U'a')
+    {
+        select_all();
+        return true;
+    }
+    if(letter == U'c')
+    {
+        copied = selected_text();
+        return true;
+    }
+    return false;
+}
+
 Size MarkdownView::measure(const Constraints& constraints) const
 {
     const auto lines{layout(std::max(1, whole(constraints.max_width) - 2))};
@@ -943,6 +1154,8 @@ void MarkdownView::arrange(const Rect& bounds)
     {
         m_laid_out_width = text_width_available();
         m_lines = layout(m_laid_out_width);
+        // Its places were in the lines as they were.
+        clear_selection();
         find_search_matches();
     }
     m_scroll = std::clamp(m_scroll, 0, max_scroll());
@@ -951,15 +1164,32 @@ void MarkdownView::arrange(const Rect& bounds)
 namespace
 {
 
-// A shown line's text, its runs one after another.
-[[nodiscard]] std::string line_text(const MarkdownView::Line& line)
+// `pieces` of a line, the first of them `start` bytes into it, with what is in [first, last) in `selected`'s colours.
+[[nodiscard]] std::vector<LabelRun> with_selection(const std::vector<LabelRun>& pieces, std::size_t start,
+                                                   std::size_t first, std::size_t last, const TextStyle& selected)
 {
-    std::string text;
-    for(const auto& run : line)
+    std::vector<LabelRun> result;
+    for(const auto& piece : pieces)
     {
-        text += run.text;
+        const auto end{start + piece.text.size()};
+        const auto from{std::clamp(first, start, end)};
+        const auto to{std::clamp(last, from, end)};
+        const auto add{[&](std::size_t begin, std::size_t stop, TextStyle style)
+                       {
+                           if(begin < stop)
+                           {
+                               result.push_back({piece.text.substr(begin - start, stop - begin), style});
+                           }
+                       }};
+        auto lit{piece.style};
+        lit.foreground = selected.foreground;
+        lit.background = selected.background;
+        add(start, from, piece.style);
+        add(from, to, lit);
+        add(to, end, piece.style);
+        start = end;
     }
-    return text;
+    return result;
 }
 
 [[nodiscard]] bool same_options(const SearchOptions& first, const SearchOptions& second)
@@ -1113,6 +1343,7 @@ void MarkdownView::paint(Painter& painter, const Theme& theme) const
 {
     const auto background{resolve(m_background, theme, theme.editor_background)};
     painter.fill_rect(bounds(), background);
+    const auto selected{selection()};
     for(auto row{0}; row < bounds().height && m_scroll + row < static_cast<int>(m_lines.size()); ++ row)
     {
         const auto& line{m_lines[static_cast<std::size_t>(m_scroll + row)]};
@@ -1167,6 +1398,13 @@ void MarkdownView::paint(Painter& painter, const Theme& theme) const
             if(at < run_end)
             {
                 pieces.push_back({std::string_view{run.text}.substr(at - offset), style});
+            }
+            if(selected && line_index >= selected->first.line && line_index <= selected->second.line)
+            {
+                pieces = with_selection(pieces, offset,
+                                        line_index == selected->first.line ? selected->first.offset : 0,
+                                        line_index == selected->second.line ? selected->second.offset : std::string::npos,
+                                        {theme.selection_foreground, theme.selection_background});
             }
             offset = run_end;
             // Indentation keeps its cells, so nested lists line up whatever the font.

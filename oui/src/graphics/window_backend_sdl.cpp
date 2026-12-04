@@ -126,7 +126,8 @@ class WindowBackend final : public DesktopWindow
         {
             throw std::runtime_error{std::string{"Cannot open a window: "} + SDL_GetError()};
         }
-        // Hidden until it is where it belongs, so it does not jump there.
+        // Hidden until it is where it belongs, so it does not jump there, and has something to show: a program still
+        // loading what it opens with would leave it empty.
         const auto& geometry{options.geometry};
         m_window = SDL_CreateWindow(options.title.c_str(), whole(geometry.size.width), whole(geometry.size.height),
                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN);
@@ -167,7 +168,6 @@ class WindowBackend final : public DesktopWindow
         {
             SDL_MaximizeWindow(m_window);
         }
-        SDL_ShowWindow(m_window);
         SDL_SetWindowHitTest(m_window, &WindowBackend::hit_test, this);
         m_wake_event = SDL_RegisterEvents(1);
         SDL_StartTextInput(m_window);
@@ -450,6 +450,11 @@ class WindowBackend final : public DesktopWindow
 
     void show(const Canvas& canvas) override
     {
+        if(!m_opened)
+        {
+            m_opened = true;
+            SDL_ShowWindow(m_window);
+        }
         if(m_texture == nullptr || m_texture_width != canvas.width() || m_texture_height != canvas.height())
         {
             if(m_texture != nullptr)
@@ -1171,6 +1176,8 @@ class WindowBackend final : public DesktopWindow
     SDL_Window* m_window{};
     // The device the renderer draws on, the window's own; null where none opened.
     SDL_GPUDevice* m_device{};
+    // Whether it has shown its first frame, which it waits for hidden.
+    bool m_opened{false};
     SDL_Renderer* m_renderer{};
     SDL_Texture* m_texture{};
     std::vector<WrappedLayer> m_wrapped;

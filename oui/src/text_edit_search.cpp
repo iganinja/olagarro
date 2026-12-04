@@ -1,6 +1,11 @@
 // TextEdit: finding text, its matches and occurrences, and the bracket that pairs with another.
 #include <oui/text_edit.h>
 
+#include <oui/painter.h>
+#include <oui/text_metrics.h>
+#include <oui/translation.h>
+#include <oui/utf8.h>
+
 #include "word_boundary.h"
 
 #include <algorithm>
@@ -9,6 +14,19 @@
 
 namespace olagarro::oui
 {
+
+namespace
+{
+
+// As a find bar looks until told otherwise: whatever the case.
+[[nodiscard]] SearchOptions any_case()
+{
+    SearchOptions options;
+    options.match_case = false;
+    return options;
+}
+
+} // namespace
 
 bool TextEdit::find_next(std::string_view needle, const SearchOptions& options)
 {
@@ -282,6 +300,159 @@ bool TextEdit::go_to_matching_bracket()
     m_anchor = m_cursor;
     ensure_cursor_visible();
     return true;
+}
+
+void TextEdit::set_find_enabled(bool enabled)
+{
+    m_find_enabled = enabled;
+    if(!enabled)
+    {
+        close_find();
+    }
+}
+
+void TextEdit::open_find()
+{
+    const auto selected{selected_text()};
+    m_finding = Finding{{}, selection_range().first};
+    // What is selected is what to look for, as find bars have it.
+    if(!selected.empty() && selected.find('\n') == std::string::npos)
+    {
+        m_finding->query = selected;
+        set_search_highlight(selected, any_case());
+    }
+    ensure_cursor_visible();
+}
+
+void TextEdit::close_find()
+{
+    if(m_finding)
+    {
+        m_finding.reset();
+        clear_search_highlight();
+    }
+}
+
+bool TextEdit::is_finding() const
+{
+    return m_finding.has_value();
+}
+
+void TextEdit::set_query(std::string query)
+{
+    m_finding->query = std::move(query);
+    drop_added_cursors();
+    m_cursor = std::min(m_finding->start, m_text.size());
+    m_anchor = m_cursor;
+    if(m_finding->query.empty())
+    {
+        clear_search_highlight();
+        return;
+    }
+    set_search_highlight(m_finding->query, any_case());
+    static_cast<void>(find_next(m_finding->query, any_case()));
+}
+
+bool TextEdit::handle_find(const Event& event)
+{
+    const auto* const text{std::get_if<TextEvent>(&event)};
+    if(m_find_enabled && text != nullptr && text->control && !text->alt && text->codepoint == U'f')
+    {
+        open_find();
+        return true;
+    }
+    if(!m_finding)
+    {
+        return false;
+    }
+    if(text != nullptr)
+    {
+        if(text->control || text->alt)
+        {
+            return false;
+        }
+        set_query(m_finding->query + encode_utf8(text->codepoint));
+        return true;
+    }
+    // A press in the text goes back to it.
+    if(const auto* const mouse{std::get_if<MouseEvent>(&event)}; mouse != nullptr && mouse->pressed)
+    {
+        close_find();
+        return false;
+    }
+    const auto* const key{std::get_if<KeyEvent>(&event)};
+    if(key == nullptr || key->control || key->alt)
+    {
+        return false;
+    }
+    const auto step{[this](bool forward)
+                    {
+                        if(!m_finding->query.empty())
+                        {
+                            static_cast<void>(forward ? find_next(m_finding->query, any_case())
+                                                 : find_previous(m_finding->query, any_case()));
+                        }
+                        return true;
+                    }};
+    switch(key->key)
+    {
+    case Key::escape:
+        close_find();
+        return true;
+    case Key::enter:
+    case Key::f3:
+        return step(!key->shift);
+    case Key::down:
+        return step(true);
+    case Key::up:
+        return step(false);
+    case Key::space:
+        set_query(m_finding->query + ' ');
+        return true;
+    case Key::backspace:
+    {
+        auto query{m_finding->query};
+        while(!query.empty() && (static_cast<unsigned char>(query.back()) & 0xC0) == 0x80)
+        {
+            query.pop_back();
+        }
+        if(!query.empty())
+        {
+            query.pop_back();
+        }
+        set_query(std::move(query));
+        return true;
+    }
+    default:
+        // The keys that move or edit go on to the text, which is worked on again.
+        close_find();
+        return false;
+    }
+}
+
+void TextEdit::paint_find(Painter& painter, const Theme& theme) const
+{
+    const Rect row{bounds().x, bounds().y + text_rows() + horizontal_scrollbar_height(), bounds().width, 1};
+    const TextStyle style{theme.status_foreground, theme.status_background};
+    painter.fill_rect(row, theme.status_background);
+    const auto name{translate("TextEdit", "Find:")};
+    const auto name_width{text_metrics().label_width(name) + 1};
+    painter.draw_label({row.x, row.y, name_width, 1}, name, style);
+    const auto count{search_match_count()};
+    const auto chosen{selected_search_match()};
+    const auto found{m_finding->query.empty() ? std::string{}
+                     : count == 0             ? translate("TextEdit", "Not found")
+                                              : format_text(translate("TextEdit", "{0} of {1}"),
+                                                            {std::to_string(chosen.value_or(0)), std::to_string(count)})};
+    const auto found_width{text_metrics().label_width(found) + 1};
+    const Rect field{row.x + name_width, row.y, std::max(1.0, row.width - name_width - found_width), 1};
+    TextFieldLook look;
+    look.text = m_finding->query;
+    look.cursor = is_focused() ? std::optional{m_finding->query.size()} : std::nullopt;
+    look.style = {theme.focus_text, theme.focus_background};
+    look.selected = {theme.item_selected_foreground, theme.item_selected_background};
+    painter.draw_text_field(field, look, theme);
+    painter.draw_label({field.x + field.width, row.y, found_width, 1}, found, style, Align::end);
 }
 
 } // namespace olagarro::oui

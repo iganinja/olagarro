@@ -360,3 +360,25 @@ TEST(OuiMarkdownViewTests, ShowsTheMatchesInTheSearchColoursAndTheChosenOneSelec
     EXPECT_EQ(at(U"needle", 1).background, theme.search_match_background);
     EXPECT_EQ(at(U"one", 0).background, theme.editor_background);
 }
+
+TEST(OuiMarkdownViewTests, SelectsItsTextWithTheMouseAndCopiesItAsWritten)
+{
+    auto view{view_of("## Title\n\nA paragraph that wraps over two lines.\n\n- an item that wraps as well, twice over")};
+    view->arrange({0, 0, 26, 12});
+    // From the p of "paragraph", a column in from the margin, to the end of the next line.
+    EXPECT_TRUE(view->handle_event(oui::MouseEvent{3, 2, true}));
+    EXPECT_TRUE(view->handle_event(oui::MouseEvent{20, 3, false, 0, true}));
+    EXPECT_TRUE(view->handle_event(oui::MouseEvent{20, 3, false, 0, false, true}));
+    EXPECT_EQ(view->selected_text(), "paragraph that wraps over two lines.") << "a wrapped paragraph is one line";
+    std::string copied;
+    EXPECT_TRUE(view->take_clipboard_letter(U'a', copied));
+    EXPECT_TRUE(view->take_clipboard_letter(U'c', copied));
+    EXPECT_EQ(copied, "Title\n\nA paragraph that wraps over two lines.\n\n• an item that wraps as well, twice over");
+    oui::MouseEvent twice{3, 2, true};
+    twice.clicks = 2;
+    EXPECT_TRUE(view->handle_event(twice));
+    EXPECT_EQ(view->selected_text(), "paragraph");
+    // A click alone lets go of it.
+    EXPECT_TRUE(view->handle_event(oui::MouseEvent{3, 2, true}));
+    EXPECT_EQ(view->selected_text(), "");
+}

@@ -164,6 +164,12 @@ void TextEdit::cut_selection(std::string& clipboard)
 // cursors put them; otherwise each gets the whole text.
 void TextEdit::paste(std::string_view text)
 {
+    // While it finds, what is pasted is looked for: its first line, as a match is typed.
+    if(m_finding)
+    {
+        set_query(m_finding->query + std::string{text.substr(0, text.find_first_of("\r\n"))});
+        return;
+    }
     if(m_read_only)
     {
         return;

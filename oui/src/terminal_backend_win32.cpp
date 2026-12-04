@@ -394,6 +394,12 @@ class AnsiTerminalBackend::Impl
             {
                 return MouseEvent{x, y, true, 0, false, false, false, true};
             }
+            if((mouse.dwButtonState & FROM_LEFT_2ND_BUTTON_PRESSED) != 0)
+            {
+                MouseEvent middle{x, y, true};
+                middle.middle = true;
+                return middle;
+            }
             return MouseEvent{x, y, false, 0, false, true};
         }
         if(mouse.dwEventFlags == MOUSE_MOVED)

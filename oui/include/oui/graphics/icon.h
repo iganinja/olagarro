@@ -21,4 +21,7 @@ struct WindowIcon
 // "OC" for OUI Code: a program's own picture without a picture to carry.
 [[nodiscard]] WindowIcon text_icon(std::string_view letters, Color background, Color foreground, int size = 128);
 
+// An SVG as a program's picture, `size` pixels a side; empty when it is not one that can be drawn.
+[[nodiscard]] WindowIcon svg_icon(std::string_view svg, int size = 128);
+
 } // namespace olagarro::oui

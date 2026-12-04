@@ -25,6 +25,8 @@ struct Theme
     Color dialog_background{170, 170, 170};
     Color dialog_foreground{0, 0, 0};
     Color dialog_border{255, 255, 255};
+    // What is wrong, said in a dialog, as under a field.
+    Color dialog_error_foreground{170, 0, 0};
     // A title inside a dialog, over a group of its controls.
     Color dialog_heading_foreground{0, 0, 170};
     // The marks on a window's frame, as its close button.

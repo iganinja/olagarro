@@ -748,18 +748,30 @@ bool Application::is_wanted(const Event& event)
     const auto raw{target != nullptr && target->takes_raw_pointer()};
     if(mouse->middle)
     {
-        return raw;
+        return raw || (target != nullptr && target->takes_middle_button());
     }
     // A terminal reports a move only from one cell to another, and a window's pointer between cells goes the same way
     // to who does not take the raw pointer; a drag goes by its place in the cell too, as it may be selecting text set
-    // in a proportional font.
-    if(!raw && m_last_motion && whole(m_last_motion->cell.x) == whole(mouse->x) &&
-       whole(m_last_motion->cell.y) == whole(mouse->y) &&
+    // in a proportional font. In a window a widget starts anywhere, so its own cells count, from each of its edges, as
+    // well as the application's: a menu's rows do not begin where the application's do.
+    const auto area{target != nullptr ? target->pointer_area(mouse->x, mouse->y) : Rect{}};
+    const auto same_cell{[&area](Point first, Point second)
+                         {
+                             const auto same{[](double a, double b, double start, double length)
+                                             {
+                                                 return whole(a) == whole(b) && whole(a - start) == whole(b - start) &&
+                                                        whole(a - start - length) == whole(b - start - length);
+                                             }};
+                             return same(first.x, second.x, area.x, area.width) &&
+                                    same(first.y, second.y, area.y, area.height);
+                         }};
+    if(!raw && m_last_motion && m_last_motion->target == target && m_last_motion->area == area &&
+       same_cell(m_last_motion->cell, {mouse->x, mouse->y}) &&
        (!mouse->dragging || m_last_motion->offset == mouse->cell_offset))
     {
         return false;
     }
-    m_last_motion = Motion{{mouse->x, mouse->y}, mouse->cell_offset};
+    m_last_motion = Motion{{mouse->x, mouse->y}, mouse->cell_offset, target, area};
     return true;
 }
 
@@ -928,17 +940,19 @@ void Application::deliver_event(const Event& event)
             m_mouse_capture = target;
             m_mouse_capture_lifetime = target == nullptr ? std::weak_ptr<void>{} : target->m_lifetime;
         }
+        // Let go before the widget hears of it: a button that opens a dialog as it is let go leaves nothing held, or the
+        // dialog would take the click for one still going on and hear no wheel until another.
+        if(mouse->released)
+        {
+            m_mouse_capture = nullptr;
+            m_mouse_capture_lifetime.reset();
+        }
         for(auto* widget{target}; widget != nullptr; widget = widget->parent())
         {
             if(widget->pointer_handler_keeps(counted_event) || widget->handle_event(counted_event))
             {
                 break;
             }
-        }
-        if(mouse->released)
-        {
-            m_mouse_capture = nullptr;
-            m_mouse_capture_lifetime.reset();
         }
         // Asked again now the widget heard where the pointer is, as one that tells its parts by the pixel it heard
         // last, and now a release let go of what was dragged.
@@ -1487,6 +1501,17 @@ bool Application::edit_focused_field(const Event& event)
     if(auto* const edit{dynamic_cast<TextEdit*>(m_focused)})
     {
         return edit_field(*edit, text->codepoint, m_clipboard);
+    }
+    // Text only to read is copied from too.
+    if(m_focused != nullptr)
+    {
+        std::string copied;
+        const auto taken{m_focused->take_clipboard_letter(text->codepoint, copied)};
+        if(!copied.empty())
+        {
+            static_cast<void>(m_clipboard.set_text(copied));
+        }
+        return taken;
     }
     return false;
 }

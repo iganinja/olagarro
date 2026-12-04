@@ -56,7 +56,7 @@ struct Kind
         {"Label", {"buddy", "bold", "heading", "wrap", "background"}, true},
         {"LineEdit", {"text", "placeholder", "background", "password"}, false},
         {"ProgressBar", {"value", "text"}, false},
-        {"TextEdit", {"read_only", "wrap"}, false},
+        {"TextEdit", {"read_only", "wrap", "find", "occurrences"}, false},
         {"MarkdownView", {"background", "foreground"}, false},
         {"CheckButton", {"checked", "background"}, true},
         {"Button", {"default", "compact", "flat", "hover"}, true},
@@ -160,6 +160,7 @@ struct Kind
         {"disabled_foreground", &Theme::disabled_foreground},
         {"hotkey_foreground", &Theme::hotkey_foreground},
         {"error_foreground", &Theme::error_foreground},
+        {"dialog_error_foreground", &Theme::dialog_error_foreground},
         {"warning_foreground", &Theme::warning_foreground},
         {"info_foreground", &Theme::info_foreground},
     };
@@ -246,6 +247,9 @@ struct Property
         {"text", Value::text, [] { return translate("DescriptionProperty", "what it starts with"); }},
         {"placeholder", Value::text, [] { return translate("DescriptionProperty", "what it says while empty"); }},
         {"read_only", Value::flag, [] { return translate("DescriptionProperty", "it only shows"); }},
+        {"find", Value::flag, [] { return translate("DescriptionProperty", "Ctrl+F finds in its text"); }},
+        {"occurrences", Value::flag,
+         [] { return translate("DescriptionProperty", "marks the other places with what is selected"); }},
         {"password", Value::flag,
          [] { return translate("DescriptionProperty", "a dot shows for each character typed"); }},
         {"checked", Value::flag, [] { return translate("DescriptionProperty", "ticked"); }},
@@ -703,6 +707,8 @@ class Builder
             auto made{text_edit()};
             made->set_read_only(node.has("read_only"));
             made->set_word_wrap(node.has("wrap"));
+            made->set_find_enabled(node.has("find"));
+            made->set_occurrences_shown(node.has("occurrences"));
             return made;
         }
         if(type == "MarkdownView")

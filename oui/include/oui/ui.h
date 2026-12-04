@@ -37,7 +37,7 @@ namespace olagarro::oui
 //     Label "text"           buddy=id (the field Alt and its letter go to; with none the & does not show, and && is
 //                            an & written), bold, heading, wrap, background
 //     LineEdit               text="...", placeholder="...", background
-//     TextEdit               read_only, wrap
+//     TextEdit               read_only, wrap, find, occurrences
 //     MarkdownView           background, foreground
 //     CheckButton "text"     checked, background
 //     Button "text"          default, compact, flat (without its shadow)

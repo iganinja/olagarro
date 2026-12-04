@@ -96,6 +96,7 @@ class MenuBar final : public Widget
     [[nodiscard]] bool is_overlay() const override;
     void dismiss_overlays_at(double x, double y) override;
     [[nodiscard]] Widget* hit_test(double x, double y) override;
+    [[nodiscard]] Rect pointer_area(double x, double y) const override;
     [[nodiscard]] Widget* keyboard_target() override;
     [[nodiscard]] Size measure(const Constraints& constraints) const override;
     bool handle_event(const Event& event) override;

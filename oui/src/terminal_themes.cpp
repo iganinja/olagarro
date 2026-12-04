@@ -57,6 +57,7 @@ Theme night()
 
     theme.dialog_background = dark_gray;
     theme.dialog_foreground = white;
+    theme.dialog_error_foreground = yellow;
     theme.dialog_border = light_gray;
     theme.dialog_heading_foreground = light_cyan;
     theme.table_header_background = dark_gray;
@@ -122,7 +123,7 @@ Theme night()
 
     theme.input_background = black;
     theme.input_foreground = white;
-    theme.disabled_foreground = dark_gray;
+    theme.disabled_foreground = light_gray;
     theme.hotkey_foreground = yellow;
     theme.error_foreground = light_red;
     theme.warning_foreground = yellow;
@@ -160,6 +161,7 @@ Theme light()
 
     theme.dialog_background = light_gray;
     theme.dialog_foreground = black;
+    theme.dialog_error_foreground = red;
     theme.dialog_border = white;
     theme.dialog_heading_foreground = blue;
     theme.table_header_background = light_gray;
@@ -264,6 +266,7 @@ Theme monochrome()
 
     theme.dialog_background = light_gray;
     theme.dialog_foreground = black;
+    theme.dialog_error_foreground = black;
     theme.dialog_border = white;
     theme.dialog_heading_foreground = black;
     theme.dialog_border_placing = white;
@@ -358,6 +361,7 @@ Theme amber()
 
     theme.dialog_background = brown;
     theme.dialog_foreground = black;
+    theme.dialog_error_foreground = white;
     theme.dialog_border = yellow;
     theme.dialog_heading_foreground = yellow;
     theme.dialog_icon_foreground = yellow;
@@ -436,7 +440,7 @@ Theme amber()
 
     theme.input_background = black;
     theme.input_foreground = yellow;
-    theme.disabled_foreground = dark_gray;
+    theme.disabled_foreground = light_gray;
     theme.hotkey_foreground = white;
     theme.error_foreground = light_red;
     theme.warning_foreground = yellow;
@@ -462,6 +466,7 @@ Theme phosphor()
 
     theme.dialog_background = green;
     theme.dialog_foreground = black;
+    theme.dialog_error_foreground = white;
     theme.dialog_border = light_green;
     theme.dialog_heading_foreground = white;
     theme.dialog_icon_foreground = light_green;
@@ -567,6 +572,7 @@ Theme commander()
 
     theme.dialog_background = light_gray;
     theme.dialog_foreground = black;
+    theme.dialog_error_foreground = red;
     theme.dialog_border = white;
     theme.dialog_heading_foreground = blue;
     theme.dialog_icon_foreground = blue;
@@ -715,6 +721,7 @@ Theme from_palette(const Palette& p)
 
     theme.dialog_background = p.surface;
     theme.dialog_foreground = p.surface_text;
+    theme.dialog_error_foreground = p.error;
     theme.dialog_border = p.muted;
     theme.dialog_border_placing = p.highlight;
     theme.dialog_heading_foreground = p.highlight;

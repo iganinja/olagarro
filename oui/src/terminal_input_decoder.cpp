@@ -146,6 +146,12 @@ std::optional<Event> unmodified_mouse_event(const std::vector<int>& parameters, 
     {
         return MouseEvent{x, y, true};
     }
+    if((button & 3) == 1)
+    {
+        MouseEvent mouse{x, y, true};
+        mouse.middle = true;
+        return mouse;
+    }
     if((button & 3) == 2)
     {
         return MouseEvent{x, y, true, 0, false, false, false, true};

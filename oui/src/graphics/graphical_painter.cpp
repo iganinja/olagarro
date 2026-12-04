@@ -25,6 +25,37 @@ namespace
     return {channel(from.red, to.red), channel(from.green, to.green), channel(from.blue, to.blue)};
 }
 
+// How apart two colours are to read one on the other, from 1, the same, to 21, black on white, as WCAG measures it.
+[[nodiscard]] double contrast(Color first, Color second)
+{
+    const auto luminance{[](Color color)
+                         {
+                             const auto channel{[](std::uint8_t value)
+                                                {
+                                                    const auto part{value / 255.0};
+                                                    return part <= 0.03928 ? part / 12.92
+                                                                           : std::pow((part + 0.055) / 1.055, 2.4);
+                                                }};
+                             return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) +
+                                    0.0722 * channel(color.blue);
+                         }};
+    const auto a{luminance(first)};
+    const auto b{luminance(second)};
+    return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+}
+
+// `color` as it is if it reads on `background`, or else as near it as reads on the way to `text`, which does.
+[[nodiscard]] Color legible(Color color, Color background, Color text)
+{
+    constexpr auto least_contrast{4.5};
+    auto result{color};
+    for(int alpha{15}; alpha <= 255 && contrast(result, background) < least_contrast; alpha += 15)
+    {
+        result = mix(color, text, alpha);
+    }
+    return result;
+}
+
 [[nodiscard]] Color darker(Color color)
 {
     return mix(color, {0, 0, 0}, 90);
@@ -241,6 +272,10 @@ void draw_icon(Canvas& canvas, Icon icon, const PixelRect& area, Color color)
         box(10.85f, 7, 12.35f, 8);
         box(2.5f, 8, 13.5f, 15);
         break;
+    case Icon::up:
+        canvas.fill_polygon({point(8, 1.5f), point(14, 8), point(2, 8)}, color);
+        box(6, 8, 10, 14.5f);
+        break;
     }
 }
 
@@ -257,11 +292,13 @@ Theme theme_for(const GraphicalStyle& style)
     theme.panel_foreground = style.well_text;
     theme.shadow = style.shadow;
     theme.focus_background = mix(style.well, style.well_text, 24);
-    theme.focus_text = style.title_text;
+    // Brighter than the field without the focus, where that reads on it: a light field keeps its dark text.
+    theme.focus_text = contrast(style.title_text, theme.focus_background) >= 4.5 ? style.title_text : style.well_text;
     theme.dialog_background = style.face;
     theme.dialog_foreground = text;
     theme.dialog_border = style.light;
-    theme.dialog_heading_foreground = style.title;
+    theme.dialog_heading_foreground = legible(style.title, style.face, text);
+    theme.dialog_error_foreground = legible({200, 40, 30}, style.face, text);
     theme.dialog_icon_foreground = text;
     theme.shadow_foreground = style.shadow;
     theme.list_background = style.face;
@@ -340,7 +377,7 @@ Theme theme_for(const GraphicalStyle& style)
     theme.input_background = style.well;
     theme.input_foreground = style.well_text;
     theme.disabled_foreground = mix(style.face, text, 110);
-    theme.line_number_foreground = theme.disabled_foreground;
+    theme.line_number_foreground = legible(theme.disabled_foreground, style.well, style.well_text);
     theme.hotkey_foreground = text;
     theme.error_foreground = marked({180, 30, 30}, {220, 80, 60});
     theme.warning_foreground = marked({150, 90, 0}, {232, 184, 72});

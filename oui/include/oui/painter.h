@@ -60,7 +60,9 @@ enum class Icon
     speaker,
     headphones,
     eye,
-    lock
+    lock,
+    // Up to what holds this, as a file dialog's way to the parent folder.
+    up
 };
 
 // What a widget asks the painter to draw: the painter decides how it looks. Each says what the element shows and

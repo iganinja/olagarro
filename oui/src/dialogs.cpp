@@ -115,7 +115,7 @@ std::optional<std::string> prompt(Application& application, const PromptOptions&
         options.extra(*content);
     }
     auto& hint{content->add(label(""))};
-    hint.set_color(&Theme::error_foreground);
+    hint.set_color(&Theme::dialog_error_foreground);
     auto& actions{row(*content)};
     actions.set_gap(Spacing::tight);
     const auto accept{[&result, &dialog_reference, &field, &hint, &options]

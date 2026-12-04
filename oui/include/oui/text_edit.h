@@ -97,6 +97,13 @@ class TextEdit final : public Widget
     // text, as a find bar does while it is open.
     void set_search_highlight(std::string_view needle, const SearchOptions& options = {});
     void clear_search_highlight();
+    // Ctrl+F finds in the text, in a row at the bottom of the editor: what is typed is found as it goes, from where the
+    // cursor was, with every match marked; Enter, F3 or Down go to the next match and Shift+F3 or Up to the one before;
+    // Escape goes back to the text, at the match. Off unless set, as in an application with a find bar of its own.
+    void set_find_enabled(bool enabled);
+    void open_find();
+    void close_find();
+    [[nodiscard]] bool is_finding() const;
     // Marks every other place with the selected text, with the theme's occurrence colours, while the selection is
     // within one line: where else a name is used. Off unless set.
     void set_occurrences_shown(bool shown);
@@ -160,6 +167,15 @@ class TextEdit final : public Widget
     };
 
     bool handle_input(const Event& event);
+    // What is looked for while the row that finds is open, and where the search began.
+    struct Finding
+    {
+        std::string query;
+        std::size_t start{};
+    };
+    [[nodiscard]] bool handle_find(const Event& event);
+    void set_query(std::string query);
+    void paint_find(Painter& painter, const Theme& theme) const;
     [[nodiscard]] std::vector<std::pair<std::size_t, std::size_t>> find_matches(std::string_view needle,
                                                                                 const SearchOptions& options) const;
     [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> find_match(std::string_view needle, bool forward,
@@ -284,6 +300,8 @@ class TextEdit final : public Widget
     int m_tab_display_width{4};
     bool m_read_only{false};
     bool m_claims_typing{false};
+    bool m_find_enabled{false};
+    std::optional<Finding> m_finding;
     // Counts text changes, so notifications know whether one happened.
     std::size_t m_revision{};
     // The search highlight, and its matches as of the text revision they were found in.

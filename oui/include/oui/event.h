@@ -109,7 +109,8 @@ struct MouseEvent
     // Where the pointer is in pixels, from the top left of the application's area, where the backend draws in
     // pixels; none in a terminal. A widget finds its own area in pixels through Painter::pixel_bounds.
     std::optional<Point> pixel{};
-    // The middle button, on a press or a release. Only a widget that takes the raw pointer hears it.
+    // The middle button, on a press or a release. Only a widget that takes the raw pointer or the middle button hears
+    // it.
     bool middle{false};
     // On a move: the right or the middle button is held, as a canvas paints or pans with them. `dragging` is the
     // left button's. Only a widget that takes the raw pointer hears these moves as more than the pointer passing.

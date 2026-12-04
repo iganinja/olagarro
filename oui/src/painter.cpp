@@ -437,6 +437,9 @@ void Painter::draw_icon(Point position, Icon icon, const TextStyle& style)
     case Icon::file:
         draw_text(position, " ", style);
         break;
+    case Icon::up:
+        draw_text(position, "↑", style);
+        break;
     case Icon::parent_folder:
         draw_text(position, "..", style);
         break;

@@ -46,6 +46,7 @@ class TurboCTheme
         // Gray dialog: frame and title white (0x7F), its icons light green (0x7A), static text black (0x70).
         theme.dialog_background = light_gray;
         theme.dialog_foreground = black;
+        theme.dialog_error_foreground = red;
         theme.dialog_border = white;
         theme.dialog_icon_foreground = light_green;
         theme.dialog_heading_foreground = black;

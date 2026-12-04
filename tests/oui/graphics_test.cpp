@@ -1151,6 +1151,47 @@ TEST(OuiGraphicsTests, AMenuInAWindowIsAsWideAsItsWidestEntry)
     EXPECT_LT(widest, static_cast<double>(text_width(longest)));
 }
 
+// A menu's rows begin where its bar ends, between the application's cells: the pointer going from one to the next within
+// one of those is told all the same.
+TEST(OuiGraphicsTests, TheEntryUnderThePointerIsTheOneChosen)
+{
+    Application application{image_backend({1000, 700})};
+    auto layout{column()};
+    auto& bar{layout->add(menu_bar(application.commands()))};
+    std::string ran;
+    bar.add_menu("&File",
+                 {menu_action("First", [&ran] { ran = "first"; }), menu_action("Second", [&ran] { ran = "second"; })});
+    application.set_content(std::move(layout));
+    bar.open_menu(0);
+    application.run_frame();
+    const auto second{bar.measure({}).height + 1};
+    ASSERT_NE(second, std::floor(second)) << "between cells";
+    MouseEvent over{3, second - 0.05, false};
+    over.hover = true;
+    application.dispatch_event(over);
+    over.y = second + 0.05;
+    application.dispatch_event(over);
+    application.dispatch_event(KeyEvent{Key::enter});
+    EXPECT_EQ(ran, "second");
+}
+
+// Text reads on what it is drawn on, whichever the look.
+TEST(OuiGraphicsTests, EveryLooksFieldsAndDialogsRead)
+{
+    const auto luma{[](Color color) { return (color.red * 299 + color.green * 587 + color.blue * 114) / 1000; }};
+    for(const auto& look : graphical_themes())
+    {
+        const auto theme{theme_for(look.style)};
+        for(const auto& [text, background] : {std::pair{theme.focus_text, theme.focus_background},
+                                              std::pair{theme.input_foreground, theme.input_background},
+                                              std::pair{theme.dialog_heading_foreground, theme.dialog_background},
+                                              std::pair{theme.dialog_error_foreground, theme.dialog_background}})
+        {
+            EXPECT_GE(std::abs(luma(text) - luma(background)), 70) << look.id;
+        }
+    }
+}
+
 TEST(OuiGraphicsTests, NoLabelsInkFallsOutsideItsBounds)
 {
     auto backend{image_backend({1000, 700})};

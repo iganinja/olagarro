@@ -199,3 +199,32 @@ TEST(OuiTabViewTests, ANewTabInThePlaceOfTheLastOneIsAChangeOfSelection)
     tabs->select(0);
     EXPECT_EQ(changes, 1);
 }
+
+TEST(OuiTabViewTests, TheMiddleButtonOnATabAsksToCloseIt)
+{
+    oui::Application application{oui::scripted_backend()};
+    auto tabs{oui::tab_view()};
+    auto& view{*tabs};
+    view.add_tab("one", oui::label("1"));
+    view.add_tab("two", oui::label("2"));
+    std::vector<std::size_t> closing;
+    view.on_close_requested([&closing](std::size_t index) { closing.push_back(index); });
+    application.set_content(std::move(tabs));
+    application.run_frame();
+    auto second{0.0};
+    while(view.tab_at(second) != 1u)
+    {
+        second += 1;
+    }
+    oui::MouseEvent press{second, 0, true};
+    press.middle = true;
+    application.dispatch_event(press);
+    EXPECT_EQ(closing, std::vector<std::size_t>{1});
+    press.y = 1;
+    application.dispatch_event(press);
+    EXPECT_EQ(closing.size(), 1u) << "only on the titles";
+    view.set_closable(false);
+    press.y = 0;
+    application.dispatch_event(press);
+    EXPECT_EQ(closing.size(), 1u);
+}

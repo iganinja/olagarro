@@ -54,6 +54,15 @@ class Widget
     // Whether it hears the pointer as it is, as a canvas drawn on does: every pixel it moves and not only every cell,
     // the middle button, and drags with the right and the middle buttons. Other widgets hear none of that.
     [[nodiscard]] virtual bool takes_raw_pointer() const;
+    // Whether it hears the middle button's press and release, as a row of tabs that closes one with it, though it does
+    // not take the raw pointer.
+    [[nodiscard]] virtual bool takes_middle_button() const;
+    // The area whose cells a move at (x, y) is told by: one within the same cell of it is not told again. Its own
+    // bounds, unless it shows its parts elsewhere, as a menu bar its open menu.
+    [[nodiscard]] virtual Rect pointer_area(double x, double y) const;
+    // Ctrl and a letter for one that shows text to select and copy, though not to edit: A selects all of it, and C
+    // gives what is selected in `copied`. Whether it took the letter; the fields' own letters are the application's.
+    virtual bool take_clipboard_letter(char32_t letter, std::string& copied);
     void set_tooltip(std::string text);
 
     virtual void collect_focusable(std::vector<Widget*>& widgets);

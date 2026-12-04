@@ -27,7 +27,8 @@ class TabView final : public Container
     void set_highlight_predicate(std::function<bool(std::size_t)> predicate);
     // A right click on a tab asks to close it; off by default.
     void set_close_on_right_click(bool enabled);
-    // Tabs show a mark that asks to close them; on by default. Off, a tab cannot be closed from its title.
+    // Tabs show a mark that asks to close them, as the middle button on one does; on by default. Off, a tab cannot be
+    // closed from its title.
     void set_closable(bool closable);
     // Without its row of tabs the selected one has all the room, as a document shown alone; with it by default.
     void set_header_visible(bool visible);
@@ -85,6 +86,7 @@ class TabView final : public Container
         return m_tab_activated.connect(std::forward<Callback>(callback));
     }
     [[nodiscard]] bool is_focusable() const override;
+    [[nodiscard]] bool takes_middle_button() const override;
     bool handle_event(const Event& event) override;
     [[nodiscard]] Size measure(const Constraints& constraints) const override;
     void arrange(const Rect& bounds) override;

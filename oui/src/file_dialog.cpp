@@ -547,12 +547,17 @@ std::optional<std::filesystem::path> file_dialog(Application& application, const
     content->set_gap(Spacing::none);
 
     auto& location_row{content->add(grid())};
-    location_row.set_columns({Length::cells(places_width), Length::flex()});
+    location_row.set_columns({Length::cells(places_width), Length::flex(), Length::content()});
     // Parted as the places and the files below, so the field lines up with the files.
     location_row.set_gap(text_metrics().panel_gap() > 0 ? Spacing::tight : Spacing::none);
     // Down the left side, as the labels at the bottom are.
     auto& location_label{location_row.add(label(texts.location))};
     auto& location_edit{location_row.add(line_edit())};
+    auto& up{button("↑", location_row)};
+    up.set_icon(Icon::up);
+    up.set_compact(true);
+    up.set_hover_visible(true);
+    up.set_tooltip(texts.up);
     location_label.set_buddy(location_edit);
     content->add(vspacer(1));
 
@@ -613,7 +618,7 @@ std::optional<std::filesystem::path> file_dialog(Application& application, const
         type_label.set_buddy(*filter_box);
     }
     auto& hint{footer.add(label(""))};
-    hint.set_color(&Theme::error_foreground);
+    hint.set_color(&Theme::dialog_error_foreground);
     auto& buttons_row{footer.add(grid())};
     buttons_row.set_columns({Length::fill(), Length::content()});
     buttons_row.set_gap(Spacing::none);
@@ -635,7 +640,7 @@ std::optional<std::filesystem::path> file_dialog(Application& application, const
                           hint.set_text("");
                       }};
     // `folder` is a copy: the path usually comes from an entry, and showing the folder replaces the entries.
-    const auto show{[&state, &file_list, &location_edit, &disarm, folders_only](std::filesystem::path folder)
+    const auto show{[&state, &file_list, &location_edit, &up, &disarm, folders_only](std::filesystem::path folder)
                     {
                         std::error_code ignored;
                         if(!std::filesystem::is_directory(folder, ignored))
@@ -648,6 +653,7 @@ std::optional<std::filesystem::path> file_dialog(Application& application, const
                         state.entries = list_folder(folder, state.patterns, folders_only);
                         file_list.set_entries(&state.entries);
                         location_edit.set_text(utf8_of(folder));
+                        up.set_enabled(folder.has_parent_path() && folder.parent_path() != folder);
                         disarm();
                     }};
     const auto accept{
@@ -780,13 +786,19 @@ std::optional<std::filesystem::path> file_dialog(Application& application, const
             }
             accept();
         });
-    file_list.set_on_navigate_parent(
-        [&state, &show]
+    const auto go_up{[&state, &show]
+                     {
+                         if(state.current.has_parent_path() && state.current.parent_path() != state.current)
+                         {
+                             show(state.current.parent_path());
+                         }
+                     }};
+    file_list.set_on_navigate_parent(go_up);
+    up.on_clicked(
+        [&application, &file_list, &go_up]
         {
-            if(state.current.has_parent_path() && state.current.parent_path() != state.current)
-            {
-                show(state.current.parent_path());
-            }
+            go_up();
+            application.focus(file_list);
         });
 
     show(state.current);
