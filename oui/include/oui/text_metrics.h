@@ -39,6 +39,9 @@ class TextMetrics
     // How many rows the frame of a drop-down menu takes above and below its entries: a terminal draws a line in
     // each; a graphical style draws a thin edge within the entries' own rows.
     [[nodiscard]] virtual int popup_frame_rows() const;
+    // How many columns the frame of a drop-down menu takes at either side of its entries: a terminal's line, where
+    // a window's edge is drawn over the entries' own cells and the selected entry lights the whole width.
+    [[nodiscard]] virtual int popup_side_columns() const;
     // Columns between panels side by side, as a file dialog's places and files: a terminal's panels meet, each in
     // its colour; a graphical style parts them.
     [[nodiscard]] virtual int panel_gap() const;

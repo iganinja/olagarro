@@ -1142,13 +1142,60 @@ TEST(OuiGraphicsTests, AMenuInAWindowIsAsWideAsItsWidestEntry)
     bar.open_menu(0);
     application.run_frame();
     const auto& metrics{text_metrics()};
-    // Each entry's text and its shortcut two cells after it, a check mark's four cells, and the frame's four.
+    // Each entry's text and its shortcut two cells after it, a check mark's four cells, and a cell either side: a
+    // window's frame is drawn over the entries' cells, where a terminal's takes a cell more each side.
     const auto widest{std::max({metrics.label_width("Open") + 2 + metrics.label_width("Ctrl+O"),
                                 metrics.label_width(longest), metrics.label_width("Wrap") + 4})};
     ASSERT_DOUBLE_EQ(widest, metrics.label_width(longest));
     ASSERT_NE(widest, std::floor(widest)) << "between cells, so whole cells would not give it";
-    EXPECT_DOUBLE_EQ(bar.paint_bounds().width, widest + 4 + 1);
+    EXPECT_DOUBLE_EQ(bar.paint_bounds().width, widest + 2 + 1);
     EXPECT_LT(widest, static_cast<double>(text_width(longest)));
+}
+
+// In a window the entry chosen is lit from one side of its menu to the other, with no margin left beside it.
+TEST(OuiGraphicsTests, TheEntryChosenInAWindowIsLitTheWholeWidthOfItsMenu)
+{
+    auto backend{image_backend({1000, 700})};
+    auto* const screen{backend.get()};
+    Application application{std::move(backend)};
+    application.set_theme(classic_theme());
+    auto layout{column()};
+    auto& bar{layout->add(menu_bar(application.commands()))};
+    bar.add_menu("&File", {menu_action("Open", [] {}), menu_action("Save everything", [] {})});
+    application.set_content(std::move(layout));
+    bar.open_menu(0);
+    application.run_frame();
+    const auto cell{*text_metrics().cell_pixels()};
+    const auto y{static_cast<int>((bar.measure({}).height + 0.5) * cell.height)};
+    const auto& theme{application.theme()};
+    const auto is{[&](int x, Color color)
+                  {
+                      const auto pixel{screen->canvas().pixel_at(x, y)};
+                      return pixel.red == color.red && pixel.green == color.green && pixel.blue == color.blue;
+                  }};
+    // The lit row, from its first pixel to its last.
+    int first{-1};
+    int last{-1};
+    for(int x{}; x < 1000; ++ x)
+    {
+        if(is(x, theme.menu_selected_background))
+        {
+            first = first < 0 ? x : first;
+            last = x;
+        }
+    }
+    ASSERT_GE(first, 0);
+    // As wide as the entry with a cell of room either side, and right after it the menu's edge, in neither the
+    // light nor the menu's colour, where a margin of the menu's colour was.
+    const auto entry{text_metrics().label_width("Save everything") + 2};
+    EXPECT_GE(last - first + 1, static_cast<int>(entry * cell.width) - 4);
+    EXPECT_LE(first, 3);
+    bool edge{};
+    for(int x{last + 1}; x <= last + 3; ++ x)
+    {
+        edge = edge || (!is(x, theme.menu_background) && !is(x, theme.menu_selected_background));
+    }
+    EXPECT_TRUE(edge);
 }
 
 // A menu's rows begin where its bar ends, between the application's cells: the pointer going from one to the next within

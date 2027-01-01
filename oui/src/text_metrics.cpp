@@ -61,6 +61,11 @@ int TextMetrics::popup_frame_rows() const
     return 1;
 }
 
+int TextMetrics::popup_side_columns() const
+{
+    return 1;
+}
+
 int TextMetrics::panel_gap() const
 {
     return 0;

@@ -37,6 +37,7 @@ class PixelTextMetrics final : public TextMetrics
     int text_margin() const override { return m_text_margin; }
     int field_padding() const override { return GraphicalPainter::field_padding(m_cell); }
     int popup_frame_rows() const override { return 0; }
+    int popup_side_columns() const override { return 0; }
     int panel_gap() const override { return 1; }
     int window_top_rows() const override { return 2; }
     int window_side_columns() const override { return 1; }

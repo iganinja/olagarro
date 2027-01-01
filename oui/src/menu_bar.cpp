@@ -332,7 +332,7 @@ double MenuBar::list_width(const std::vector<MenuItem>& items) const
         {
             columns += 2 + metrics.label_width(entry.shortcut);
         }
-        width = std::max(width, columns + 4);
+        width = std::max(width, columns + 2 + 2 * metrics.popup_side_columns());
     }
     return width;
 }
@@ -884,8 +884,9 @@ void MenuBar::paint_list(Painter& painter, const Theme& theme, const std::vector
         const auto foreground{!entry.enabled ? theme.disabled_foreground
                               : highlighted  ? theme.menu_selected_foreground
                                              : theme.menu_foreground};
-        painter.fill_rect({area.x + 1, y, area.width - 2, 1}, background);
-        auto x{area.x + 2};
+        const auto side{static_cast<double>(text_metrics().popup_side_columns())};
+        painter.fill_rect({area.x + side, y, area.width - 2 * side, 1}, background);
+        auto x{area.x + side + 1};
         if(entry.checked)
         {
             painter.draw_check_mark({x, y}, *entry.checked, {foreground, background});
@@ -896,12 +897,12 @@ void MenuBar::paint_list(Painter& painter, const Theme& theme, const std::vector
                                                          : std::optional<Color>{theme.hotkey_foreground});
         if(entry.submenu)
         {
-            painter.draw_icon({area.x + area.width - 3, y}, Icon::submenu, {foreground, background});
+            painter.draw_icon({area.x + area.width - side - 2, y}, Icon::submenu, {foreground, background});
         }
         if(!entry.shortcut.empty())
         {
             const auto width{text_metrics().label_width(entry.shortcut)};
-            painter.draw_label({area.x + area.width - 2 - width, y, width, 1}, entry.shortcut,
+            painter.draw_label({area.x + area.width - side - 1 - width, y, width, 1}, entry.shortcut,
                                {!entry.enabled ? theme.disabled_foreground
                                 : highlighted  ? foreground
                                                : theme.muted_text,
